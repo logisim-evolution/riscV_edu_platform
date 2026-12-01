@@ -105,7 +105,7 @@ module logicAnalyserBus
     end
   
   // here we define the read data
-  assign DAT_O <= s_readData;
+  assign DAT_O = s_readData;
   always @*
     case (addrReg[10:9])
       LOW_BASE  : s_readData <= lacDataLow;
