@@ -24,7 +24,7 @@ end i2cMaster;
 architecture plaformIndependant of i2cMaster is
 
   constant CLOCK_DIVIDER_VALUE : integer := (CLOCK_FREQUENCY)/(I2C_FREQUENCY*4);
-  constant NR_OF_BITS : integer := integer(ceil(log2(real(CLOCK_DIVIDER_VALUE))));
+  constant NR_OF_BITS : integer := integer(ceil(log2(real(CLOCK_DIVIDER_VALUE + 1))));
   
   type stateType is (IDLE, SENDSTART, A6, A5, A4, A3, A2, A1, A0, ACK1, SENDSTOP,
                      R7, R6, R5, R4, R3, R2, R1, R0, ACK2, D7, D6, D5, D4, D3,
