@@ -1,0 +1,43 @@
+# Equivalence checks of the sevenSegments module: the VHDL (vhdl/) against the verilog reference (verilog/).
+# Run with ./run.py, see verification/README.md in the repository root for the format.
+
+
+[filesets.sevenSegmentUpdate]
+vhdl    = ["sevenSegmentUpdate.vhdl"]
+verilog = ["sevenSegmentUpdate.v"]
+
+[filesets.sevenSegments]
+use     = ["sevenSegmentUpdate"]
+vhdl    = ["sevenSegments.vhdl"]
+verilog = ["sevenSegments.v"]
+
+
+# Combinational; segmentId has no default on either side. sevenSegments uses ids 0 to 3.
+[[test]]
+name  = "sevenSegmentUpdate"
+use   = ["sevenSegmentUpdate"]
+sat_cycles = 1
+reset = {}
+[test.basic]
+segmentId = 0
+[test.extensive.matrix]
+segmentId = [0, 1, 2, 3]
+
+# BaseAddress has no default in Verilog, so the basic level sets it.
+# No blackbox variant: GHDL's netlist has the port names of instances in lower case, so mixed-case
+# ports (currentValue, dataIn, ...) cannot be paired between gold and gate
+# (see "Blackboxed instances" in verification/README.md).
+[[test]]
+name  = "sevenSegments"
+use   = ["sevenSegments"]
+sat_cycles = 12
+reset = { RST_I = [1, 0] }
+[test.basic]
+DataBits    = 32
+AddrBits    = 32
+BaseAddress = { vhdl = "01010000000000000000000000000000", verilog = "32'h50000000" }
+# Base address 0 (the VHDL default)
+[[test.extensive.configs]]
+DataBits    = 32
+AddrBits    = 32
+BaseAddress = { vhdl = "00000000000000000000000000000000", verilog = "32'h00000000" }

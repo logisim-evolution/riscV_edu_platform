@@ -1,0 +1,37 @@
+# Equivalence checks of the switches module: the VHDL (vhdl/) against the verilog reference (verilog/).
+# Run with ./run.py, see verification/README.md in the repository root for the format.
+
+
+[filesets.debouncerWithIrq]
+vhdl    = ["debouncerWithIrq.vhdl"]
+verilog = ["debouncerWithIrq.v"]
+
+[filesets.switches]
+use     = ["debouncerWithIrq"]
+vhdl    = ["switches.vhdl"]
+verilog = ["switches.v"]
+
+
+[[test]]
+name  = "debouncerWithIrq"
+use   = ["debouncerWithIrq"]
+sat_cycles = 12
+reset = { reset = [1, 0] }
+
+# No blackbox variant: the debouncers sit in generate loops that are structured and named
+# differently in VHDL and Verilog, so their instances cannot be paired.
+# BaseAddress has no default in Verilog, so the basic level sets it.
+[[test]]
+name  = "switches"
+use   = ["switches"]
+sat_cycles = 12
+reset = { RST_I = [1, 0] }
+[test.basic]
+DataBits    = 32
+AddrBits    = 32
+BaseAddress = { vhdl = "01010000000000000000000000000000", verilog = "32'h50000000" }
+# Base address 0 (the VHDL default)
+[[test.extensive.configs]]
+DataBits    = 32
+AddrBits    = 32
+BaseAddress = { vhdl = "00000000000000000000000000000000", verilog = "32'h00000000" }

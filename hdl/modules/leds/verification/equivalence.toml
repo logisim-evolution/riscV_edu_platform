@@ -1,0 +1,25 @@
+# Equivalence checks of the leds module: the VHDL (vhdl/) against the verilog reference (verilog/).
+# Run with ./run.py, see verification/README.md in the repository root for the format.
+
+
+[filesets.leds]
+vhdl    = ["leds.vhdl"]
+verilog = ["leds.v"]
+
+
+# The BaseAddress defaults differ (VHDL 0, Verilog 32'h50000000), so the basic level sets it.
+# The VHDL generic is an unconstrained std_logic_vector and gets a plain bit string.
+[[test]]
+name  = "leds"
+use   = ["leds"]
+sat_cycles = 12
+reset = { RST_I = [1, 0] }
+[test.basic]
+DataBits    = 32
+AddrBits    = 32
+BaseAddress = { vhdl = "01010000000000000000000000000000", verilog = "32'h50000000" }
+# Base address 0 (the VHDL default)
+[[test.extensive.configs]]
+DataBits    = 32
+AddrBits    = 32
+BaseAddress = { vhdl = "00000000000000000000000000000000", verilog = "32'h00000000" }

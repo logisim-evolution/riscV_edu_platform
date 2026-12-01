@@ -1,0 +1,60 @@
+# Equivalence checks of the logic_analyzer module: the VHDL (vhdl/) against the verilog reference (verilog/).
+# Run with ./run.py, see verification/README.md in the repository root for the format.
+#
+# logicAnalyserCore has two fixed 512 x 32 bit RAMs, so the logicAnalyserCore and logicAnalyserBus
+# checks are large; ssramPseudoDual alone is checked with a small RAM.
+
+
+[filesets.ssramPseudoDual]
+vhdl    = ["ssramPseudoDual.vhdl"]
+verilog = ["ssramPseudoDual.v"]
+
+[filesets.logicAnalyserCore]
+use     = ["ssramPseudoDual"]
+vhdl    = ["logicAnalyserCore.vhdl"]
+verilog = ["logicAnalyserCore.v"]
+
+[filesets.logicAnalyserBus]
+use     = ["logicAnalyserCore"]
+vhdl    = ["logicAnalyserBus.vhdl"]
+verilog = ["logicAnalyserBus.v"]
+
+
+[defaults]
+reset = { RST_I = [1, 0] }
+
+
+# A small RAM keeps the basic check fast; the addressing does not depend on the size.
+[[test]]
+name  = "ssramPseudoDual"
+use   = ["ssramPseudoDual"]
+sat_cycles = 8
+reset = {}
+[test.basic]
+BITWIDTH   = 8
+NR_ENTRIES = 16
+# The configuration used by logicAnalyserCore, and a non-power-of-two size
+[[test.extensive.configs]]
+BITWIDTH   = 32
+NR_ENTRIES = 512
+[[test.extensive.configs]]
+BITWIDTH   = 8
+NR_ENTRIES = 12
+
+# No blackbox variants: GHDL's netlist has the port names of instances in lower case, so mixed-case
+# ports (writeEnable, postTrigSamples, ...) cannot be paired between gold and gate (see "Blackboxed
+# instances" in verification/README.md). Both checks below include the two 512 x 32 bit RAMs.
+[[test]]
+name  = "logicAnalyserCore"
+use   = ["logicAnalyserCore"]
+sat_cycles = 20
+
+# BaseAddress has no default in Verilog, so the basic level sets it.
+[[test]]
+name  = "logicAnalyserBus"
+use   = ["logicAnalyserBus"]
+sat_cycles = 20
+[test.basic]
+DataBits    = 32
+AddrBits    = 32
+BaseAddress = { vhdl = "01010000000000000000000000000000", verilog = "32'h50000000" }

@@ -1,0 +1,56 @@
+# Equivalence checks of the i2cIse module: the VHDL (vhdl/) against the verilog reference (verilog/).
+# Run with ./run.py, see verification/README.md in the repository root for the format.
+#
+# SDA is a bidirectional (tri-state) port in both designs.
+
+
+[filesets.i2cMaster]
+vhdl    = ["i2cMaster.vhdl"]
+verilog = ["i2cMaster.v"]
+
+[filesets.i2cCustomInstr]
+use     = ["i2cMaster"]
+vhdl    = ["i2cIse.vhdl"]
+verilog = ["i2cIse.v"]
+
+
+[defaults]
+reset = { reset = [1, 0] }
+
+
+# 12 MHz / (4 * 1 MHz) gives a clock divider of 3, so 30 cycles cover the start condition and
+# the first address bits.
+[[test]]
+name  = "i2cMaster"
+use   = ["i2cMaster"]
+sat_cycles = 30
+[test.basic]
+CLOCK_FREQUENCY = 12000000
+I2C_FREQUENCY   = 1000000
+# Divider of 1 (fastest) and of 30 (100 kHz)
+[[test.extensive.configs]]
+CLOCK_FREQUENCY = 4000000
+I2C_FREQUENCY   = 1000000
+[[test.extensive.configs]]
+CLOCK_FREQUENCY = 12000000
+I2C_FREQUENCY   = 100000
+
+# The I2C_FREQUENCY defaults differ (VHDL 100 kHz, Verilog 1 MHz), so the basic level sets all generics.
+# No blackbox variant: GHDL's netlist has the port names of instances in lower case, so mixed-case
+# ports (startWrite, regIn, ...) cannot be paired between gold and gate
+# (see "Blackboxed instances" in verification/README.md).
+[[test]]
+name  = "i2cCustomInstr"
+use   = ["i2cCustomInstr"]
+sat_cycles = 30
+[test.basic]
+CLOCK_FREQUENCY = 12000000
+I2C_FREQUENCY   = 1000000
+CUSTOM_ID       = { vhdl = "0000000", verilog = "7'd0" }
+W_DATA          = 32
+# A non-zero custom instruction id
+[[test.extensive.configs]]
+CLOCK_FREQUENCY = 12000000
+I2C_FREQUENCY   = 1000000
+CUSTOM_ID       = { vhdl = "0101011", verilog = "7'h2B" }
+W_DATA          = 32
