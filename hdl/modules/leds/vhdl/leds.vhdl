@@ -5,7 +5,7 @@ use ieee.numeric_std.all;
 entity leds is
   generic ( DataBits    : integer := 32;  -- must be 32 for this module
             AddrBits    : integer := 32;  -- must be > 11 for this module
-            BaseAddress : std_logic_vector := std_logic_vector(to_unsigned(0,32)));
+            BaseAddress : std_logic_vector := X"50000000");
   port ( CLK_I     : in  std_logic;
          RST_I     : in  std_logic;
          DAT_I     : in  std_logic_vector( DataBits-1 downto 0 );
@@ -57,7 +57,7 @@ architecture platformIndependent of leds is
 
 begin
   -- here the bus signals are defined
-  isMyTransaction      <= CYC_I and STB_I when ADDR_I( AddrBits - 1 downto 0 ) = baseAddressReg( AddrBits - 1 downto 0 ) else '0';
+  isMyTransaction      <= CYC_I and STB_I when ADDR_I( AddrBits - 1 downto 11 ) = baseAddressReg( AddrBits - 1 downto 11 ) else '0';
   isCorrectTransaction <= isMyTransaction when CTI_I = "000" and SEL_I = X"F" else '0';
   s_pixelBased         <= indexReg(8);
   s_pixelIndex         <= unsigned(indexReg( 7 downto 0 ));
@@ -70,21 +70,19 @@ begin
   makeBusRegs : process ( CLK_I ) is
   begin
     if (rising_edge( CLK_I )) then
+      -- weReg, indexReg and dataInReg are not reset (as in the verilog reference)
+      weReg <= not(ackReg) and isCorrectTransaction and WE_I;
+      if (ackReg = '0' and isCorrectTransaction = '1') then
+        indexReg  <= ADDR_I( 10 downto 2 );
+        dataInReg <= DAT_I;
+      end if;
       if (RST_I = '1') then
         ackReg         <= '0';
         errorReg       <= '0';
-        weReg          <= '0';
-        indexReg       <= (others => '0');
-        dataInReg      <= (others => '0');
         baseAddressReg <= BaseAddress;
                        else
         ackReg         <= not(ackReg) and isCorrectTransaction;
         errorReg       <= not(errorReg) and isMyTransaction and not(isCorrectTransaction);
-        weReg          <= not(ackReg) and isCorrectTransaction and WE_I;
-        if (ackReg = '0' and isCorrectTransaction = '1') then
-          indexReg  <= ADDR_I( 10 downto 2 );
-          dataInReg <= DAT_I;
-        end if;
         if (weReg = '1' and indexReg = "111111111") then
           baseAddressReg <= dataInReg;
         end if;

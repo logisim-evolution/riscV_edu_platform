@@ -9,10 +9,11 @@ verilog = ["leds.v"]
 
 # The BaseAddress defaults differ (VHDL 0, Verilog 32'h50000000), so the basic level sets it.
 # The VHDL generic is an unconstrained std_logic_vector and gets a plain bit string.
+# 8 cycles cover two complete bus writes up to the LED outputs; 12 cycles take far over 10 minutes.
 [[test]]
 name  = "leds"
 use   = ["leds"]
-sat_cycles = 12
+sat_cycles = 8
 reset = { RST_I = [1, 0] }
 [test.basic]
 DataBits    = 32
