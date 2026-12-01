@@ -17,10 +17,10 @@ DEFAULT_SOLVER = "boolector"
 # Allowed keys per table. Anything else is reported as an error, so typos don't go unnoticed.
 TOP_KEYS = {"module", "defaults", "filesets", "test"}
 MODULE_KEYS = {"vhdl_dir", "verilog_dir", "include"}
-DEFAULT_KEYS = {"reset", "sat_cycles", "solver"}
+DEFAULT_KEYS = {"reset", "sat_cycles", "solver", "verilog_defaults"}
 FILESET_KEYS = {"use", "vhdl", "verilog"}
 TEST_KEYS = {"name", "top", "use", "vhdl", "verilog", "blackbox", "blackbox_instances", "reset",
-             "sat_cycles", "solver", "generic_map", "basic", "extensive"}
+             "sat_cycles", "solver", "generic_map", "verilog_defaults", "basic", "extensive"}
 EXTENSIVE_KEYS = {"matrix", "configs", "exclude"}
 
 
@@ -47,6 +47,9 @@ class EquivTest:
     solver: str                     # One of SOLVERS
     generics: dict[str, object]     # VHDL generic name -> value
     generic_map: dict[str, str]     # VHDL generic name -> Verilog parameter name, if they differ
+    # Verilog parameter name -> Verilog literal, for parameters the Verilog declares without a
+    # default (only SystemVerilog allows that). Patched into copies of the files, see flow.plan().
+    verilog_defaults: dict[str, str]
 
 
 def discover(repo_root: Path) -> dict[str, Path]:
@@ -109,6 +112,7 @@ class _Module:
         self.default_reset = self._reset(defaults.get("reset", {}), "[defaults]")
         self.default_cycles = self._cycles(defaults.get("sat_cycles", 12), "[defaults]")
         self.default_solver = self._solver(defaults.get("solver", DEFAULT_SOLVER), "[defaults]")
+        self.default_verilog_defaults = self._verilog_defaults(defaults, "[defaults]")
 
         # [filesets.*] are only resolved when a test uses them; _resolved caches the result
         self.filesets = self._table(data, "filesets", "top level")
@@ -148,6 +152,8 @@ class _Module:
             generic_map = self._table(spec, "generic_map", where)
             for vhdl_name, verilog_name in generic_map.items():
                 self._string(verilog_name, f"{where} generic_map.{vhdl_name}")
+            # The test's entries are added to (and override) the [defaults] entries
+            verilog_defaults = self.default_verilog_defaults | self._verilog_defaults(spec, where)
 
             # One EquivTest per generic configuration of the requested level
             for generics in self._configurations(spec, level, where):
@@ -160,6 +166,7 @@ class _Module:
                     vhdl=vhdl, verilog=verilog, include=self.include, blackbox=blackbox,
                     blackbox_instances=instances, reset=reset,
                     sat_cycles=cycles, solver=solver, generics=generics, generic_map=generic_map,
+                    verilog_defaults=verilog_defaults,
                 ))
         return tests
 
@@ -253,6 +260,15 @@ class _Module:
                 self._fail(f"{where}.{key}", "expected a boolean, an integer, a list of booleans or "
                                              "{ vhdl = \"...\", verilog = \"...\" }")
         return dict(table)
+
+    def _verilog_defaults(self, table: dict, where: str) -> dict[str, str]:
+        """Return the 'verilog_defaults' table of 'table' as parameter name -> Verilog literal.
+        Values are Verilog literals as strings (e.g. "32'h50000000") or integers."""
+        defaults = self._table(table, "verilog_defaults", where)
+        for key, value in defaults.items():
+            if isinstance(value, bool) or not isinstance(value, (str, int)):
+                self._fail(f"{where} verilog_defaults.{key}", "expected a Verilog literal string or an integer")
+        return {key: str(value) for key, value in defaults.items()}
 
     def _instances(self, value: object, where: str) -> list[tuple[str, str]]:
         """Return the blackboxed instances as (VHDL name, Verilog name) pairs, validating the types.

@@ -42,6 +42,8 @@ class Plan:
     workdir: Path                            # build/<module>/<test id>/, deleted and recreated by execute()
     ghdl_args: list[str]                     # Without the ghdl executable, which comes from the toolchain
     vhdl_override: tuple[Path, str] | None   # Patched copy of the top-level VHDL file (path, text)
+    verilog: list[Path]                      # Verilog files to read, patched copies in place of originals
+    verilog_overrides: list[tuple[Path, str]]  # Copies with parameter defaults added (path, text)
     silver: Path                             # GHDL's Verilog netlist of the VHDL design
     script: Path                             # Yosys script file (equivalence.ys)
     script_text: str
@@ -89,6 +91,10 @@ def plan(test: EquivTest, build_root: Path, dump_vcd: bool = False) -> Plan:
         vhdl[index] = path
         override = (path, text)
 
+    # Parameters that the Verilog declares without a default get one from 'verilog_defaults', in
+    # copies of the files, because Yosys only accepts them in SystemVerilog mode
+    verilog, verilog_overrides = _verilog_defaults(test, workdir / "verilog")
+
     # Synthesize the VHDL to a Verilog netlist; files in analysis order, then '-e' with the top entity
     ghdl_args = ["--synth", "--std=08", "--out=verilog", f"--workdir={ghdl_work}",
                  *(f"-g{k}={vhdl_value(v)}" for k, v in scalar.items()),
@@ -105,8 +111,9 @@ def plan(test: EquivTest, build_root: Path, dump_vcd: bool = False) -> Plan:
             smtbmc_args += ["--dump-vcd", str(vcd)]
         smtbmc_args.append(str(smt2))
 
-    return Plan(test=test, workdir=workdir, ghdl_args=ghdl_args, vhdl_override=override, silver=silver,
-                script=script, script_text=_yosys_script(test, silver, script, smt2, vcd),
+    return Plan(test=test, workdir=workdir, ghdl_args=ghdl_args, vhdl_override=override,
+                verilog=verilog, verilog_overrides=verilog_overrides, silver=silver,
+                script=script, script_text=_yosys_script(test, verilog, silver, script, smt2, vcd),
                 smt2=smt2, smtc=smtc, smtbmc_args=smtbmc_args,
                 log=workdir / f"{test.top}.log", vcd=vcd, divergence=divergence)
 
@@ -119,6 +126,9 @@ def execute(plan: Plan, toolchain: Toolchain, timeout: float | None) -> str:
     (plan.workdir / "ghdl-work").mkdir(parents=True)
     if plan.vhdl_override:
         plan.vhdl_override[0].write_text(plan.vhdl_override[1])
+    for path, text in plan.verilog_overrides:
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
 
     # The timeout covers GHDL and Yosys together: each gets the time that is left
     deadline = time.monotonic() + timeout if timeout else None
@@ -146,8 +156,8 @@ def execute(plan: Plan, toolchain: Toolchain, timeout: float | None) -> str:
                 for vhdl_name, _ in plan.test.blackbox_instances:
                     if vhdl_name not in present:
                         log.write(f"note: blackboxed instance '{vhdl_name}' does not exist in this configuration\n")
-                plan.script_text = _yosys_script(plan.test, plan.silver, plan.script, plan.smt2,
-                                                 plan.vcd, present)
+                plan.script_text = _yosys_script(plan.test, plan.verilog, plan.silver, plan.script,
+                                                 plan.smt2, plan.vcd, present)
             plan.script.write_text(plan.script_text)
             log.write(f"\n$ {shlex.join(yosys)}\n")
             log.flush()
@@ -353,17 +363,20 @@ def _blackbox_commands(test: EquivTest, design: str, present: set[str] | None) -
     return commands
 
 
-def _yosys_script(test: EquivTest, silver: Path, script: Path, smt2: Path | None, vcd: Path | None,
-                  present: set[str] | None = None) -> str:
+def _yosys_script(test: EquivTest, verilog_files: list[Path], silver: Path, script: Path,
+                  smt2: Path | None, vcd: Path | None, present: set[str] | None = None) -> str:
     """Return the Yosys script that builds the miter of the VHDL and Verilog designs, and proves it
     with 'sat' or (smt2 given) exports it for yosys-smtbmc."""
-    include = "".join(f"-I{d} " for d in test.include)
+    # Patched copies live in the work directory, so the folders of their originals are added to
+    # the include path: an `include relative to the original file must still be found
+    patched = [o.parent for o, f in zip(test.verilog, verilog_files) if o != f]
+    include = "".join(f"-I{d} " for d in dict.fromkeys([*test.include, *patched]))
     # -show-ports (= -show-inputs -show-outputs) lists the ports of a counterexample in the log.
     # With a VCD dump, -show-all is added, because the dump is believed to contain only the shown
     # signals (not verified without it). Yosys prints and dumps the model only for a counterexample,
     # so this costs nothing on passing proofs.
     show_options = "-show-ports" + (f" -show-all -dump_vcd {vcd}" if vcd else "")
-    verilog = " ".join(map(str, test.verilog))
+    verilog = " ".join(map(str, verilog_files))
     # e.g. { rst_n = [0, 1] } -> ' -set-at 1 rst_n 0 -set-at 2 rst_n 1'
     reset = "".join(f" -set-at {step} {signal} {value}"
                     for signal, values in test.reset.items()
@@ -413,6 +426,38 @@ def _yosys_script(test: EquivTest, silver: Path, script: Path, smt2: Path | None
             f"write_smt2 -wires {smt2}",
         ]
     return "\n".join(lines) + "\n"
+
+
+def _verilog_defaults(test: EquivTest, folder: Path) -> tuple[list[Path], list[tuple[Path, str]]]:
+    """Add the 'verilog_defaults' of a test to the parameters declared without a default.
+
+    E.g. 'parameter [AddrBits-1:0] BaseAddress )' becomes
+    'parameter [AddrBits-1:0] BaseAddress = 32'h50000000 )'. Returns the Verilog files to read
+    (patched copies in <folder> in place of the originals) and the copies as (path, text).
+    The test's generics still override these defaults with chparam, and instantiations that set
+    the parameter are unaffected.
+    """
+    files = list(test.verilog)
+    overrides: list[tuple[Path, str]] = []
+    found: set[str] = set()
+    for index, path in enumerate(files):
+        source = text = path.read_text()
+        for name, value in test.verilog_defaults.items():
+            # 'parameter', an optional type and range, the name, and then directly ',' or ')'
+            # (only a comment in between), i.e. no '= default'
+            pattern = (rf"(\bparameter\b(?:\s+(?:integer|signed|unsigned))?\s*(?:\[[^\]]*\]\s*)?"
+                       rf"\b{re.escape(name)}\b)(?=\s*(?://[^\n]*\n\s*)?[,)])")
+            text, count = re.subn(pattern, lambda m: f"{m.group(1)} = {value}", text)
+            if count:
+                found.add(name)
+        if text != source:
+            files[index] = folder / path.name
+            overrides.append((files[index], text))
+    missing = set(test.verilog_defaults) - found
+    if missing:
+        raise FlowError(f"verilog_defaults: no parameter without a default named {', '.join(sorted(missing))} "
+                        f"in the Verilog files of test '{test.name}'")
+    return files, overrides
 
 
 def _entity_file_index(test: EquivTest) -> int:

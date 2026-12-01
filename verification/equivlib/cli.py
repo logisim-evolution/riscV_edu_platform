@@ -240,6 +240,8 @@ def _check(tests, dump_vcd: bool) -> int:
         print(f"### {test.module}/{test.id}")
         if plan.vhdl_override:
             print(f"# patched top-level copy: {plan.vhdl_override[0]}")
+        for path, _ in plan.verilog_overrides:
+            print(f"# Verilog copy with parameter defaults: {path}")
         print(f"$ ghdl {shlex.join(plan.ghdl_args)} > {plan.silver}")
         print(f"$ yosys -s {plan.script}")
         print(plan.script_text)

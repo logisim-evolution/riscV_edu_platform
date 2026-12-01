@@ -141,6 +141,7 @@ include     = ["verilog"]         # Verilog `include directories
 reset      = { rst_n = [0, 1] }   # signal = [value at SAT step 1, step 2, ...]
 sat_cycles = 12                   # number of clock cycles to prove (default 12)
 solver     = "boolector"          # proof engine, see "Solvers" (default boolector)
+verilog_defaults = { BaseAddress = "32'h50000000" }  # defaults for Verilog parameters declared without one
 
 [filesets.pkg]                    # named groups of files that tests (or other filesets) can 'use'
 vhdl = ["hazard3_pkg.vhdl"]
@@ -167,6 +168,7 @@ Per test, the following keys are available:
 | `blackbox`                   | Verilog stubs for vendor primitives (adds `-ignore-unknown-cells` to the SAT solver)                  |
 | `blackbox_instances`         | Instances of the top level to blackbox, so only their wiring is proven, see [Blackboxed instances](#blackboxed-instances) |
 | `reset`, `sat_cycles`, `solver` | Override the `[defaults]`                                                                        |
+| `verilog_defaults`           | `{ PARAMETER = "verilog literal" }` defaults for Verilog parameters declared without one, see below; added to those of `[defaults]` |
 | `generic_map`                | `{ VHDL_NAME = "VERILOG_NAME" }` for generics that are named differently in the Verilog reference     |
 | `basic`                      | Generics of the basic level. Without it, the defaults of the entity/module are used, so they must agree |
 | `extensive.matrix`           | `GENERIC = [values]`, the full product of all listed generics is checked                              |
@@ -188,6 +190,13 @@ Generic values:
 
 GHDL cannot set array generics on the command line, so for those the runner analyses a copy of the
 top-level VHDL file with the generic's default value replaced (in the test's `ghdl-work/` folder).
+
+Verilog parameters declared without a default (e.g. `parameter [AddrBits-1:0] BaseAddress )`) are
+only allowed in SystemVerilog, so Yosys rejects them. `verilog_defaults` gives them a default: the
+runner reads a copy of each Verilog file that declares such a parameter, with `= <value>` added (in
+the test's `verilog/` folder; `include`s relative to the original file still work). It only fills in
+missing defaults: the generics of the configuration still override them, and instantiations that
+set the parameter are unaffected. A name that matches no such parameter is an error.
 
 ### Blackboxed instances
 
