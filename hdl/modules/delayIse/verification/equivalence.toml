@@ -19,8 +19,7 @@ verilog = ["delayIse.v"]
 reset = { reset = [1, 0] }
 
 
-# The reference clock frequency generic is spelled differently in VHDL and Verilog.
-# customInstructionId has no default in VHDL, so the basic level sets all generics explicitly.
+# The basic level sets all generics explicitly, so a drift of the defaults does not go unnoticed.
 # 12 MHz gives a micro-second tick every 12 reference clock cycles; 30 cycles cover a few ticks.
 # No blackbox variant: GHDL's netlist has the port names of instances in lower case, so mixed-case
 # ports (clockIn, clockOut) cannot be paired between gold and gate
@@ -29,19 +28,18 @@ reset = { reset = [1, 0] }
 name  = "delayIse"
 use   = ["delayIse"]
 sat_cycles = 30
-generic_map = { refferenceClockFrequencyInHz = "referenceClockFrequencyInHz" }
 [test.basic]
-refferenceClockFrequencyInHz = 12000000
-W_DATA                       = 64
-customInstructionId          = { vhdl = "0000000", verilog = "7'd0" }
+referenceClockFrequencyInHz = 12000000
+W_DATA                      = 64
+customInstructionId         = { vhdl = "0000000", verilog = "7'd0" }
 # Tick counter widths: 2 MHz and 4 MHz are powers of two (the VHDL ceil(log2()) and the Verilog
 # clog2 function give different counter widths there), 12 MHz is the board clock.
 [test.extensive.matrix]
-refferenceClockFrequencyInHz = [2000000, 4000000, 12000000]
-W_DATA                       = [32, 64]
-customInstructionId          = [{ vhdl = "0000000", verilog = "7'd0" }]
+referenceClockFrequencyInHz = [2000000, 4000000, 12000000]
+W_DATA                      = [32, 64]
+customInstructionId         = [{ vhdl = "0000000", verilog = "7'd0" }]
 # A non-zero custom instruction id
 [[test.extensive.configs]]
-refferenceClockFrequencyInHz = 12000000
-W_DATA                       = 32
-customInstructionId          = { vhdl = "0101011", verilog = "7'h2B" }
+referenceClockFrequencyInHz = 12000000
+W_DATA                      = 32
+customInstructionId         = { vhdl = "0101011", verilog = "7'h2B" }
