@@ -20,12 +20,14 @@ reset = { reset = [1, 0] }
 
 # No blackbox variant: the debouncers sit in generate loops that are structured and named
 # differently in VHDL and Verilog, so their instances cannot be paired.
-# BaseAddress has no default in Verilog, so the basic level sets it.
+# The Verilog declares BaseAddress without a default (SystemVerilog only); verilog_defaults gives
+# it one in a copy of the file. The basic level sets it explicitly as well.
 [[test]]
 name  = "switches"
 use   = ["switches"]
 sat_cycles = 12
 reset = { RST_I = [1, 0] }
+verilog_defaults = { BaseAddress = "32'h50000000" }
 [test.basic]
 DataBits    = 32
 AddrBits    = 32

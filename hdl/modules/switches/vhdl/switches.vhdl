@@ -35,6 +35,9 @@ end entity switches;
 
 architecture platformIndependant of switches is
 
+  -- A string literal for BaseAddress has an ascending range (0 to 31), so normalise it to 'downto'
+  constant c_baseAddress : std_logic_vector( AddrBits-1 downto 0 ) := BaseAddress;
+
   signal s_dipSwitchPressedIrqMaskReg                    : std_logic_vector( 7 downto 0 );
   signal s_dipSwitchReleasedIrqMaskReg                   : std_logic_vector( 7 downto 0 );
   signal s_joystickPressedIrqMaskReg                     : std_logic_vector( 9 downto 0 );
@@ -61,7 +64,7 @@ architecture platformIndependant of switches is
   signal isMyTransaction, isCorrectTransaction           : std_logic;
 
 begin
-  isMyTransaction      <= CYC_I and STB_I when ADDR_I(AddrBits-1 downto 5) = BaseAddress(AddrBits-1 downto 5) else '0';
+  isMyTransaction      <= CYC_I and STB_I when ADDR_I(AddrBits-1 downto 5) = c_baseAddress(AddrBits-1 downto 5) else '0';
   isCorrectTransaction <= isMyTransaction when CTI_I = "000" and SEL_I = X"F" else '0';
   ERR_O                <= errorReg;
   ACK_O                <= ackReg;
@@ -180,12 +183,12 @@ begin
                  resetPressIrq    => s_clearDipSwitchPressedIrqs,
                  resetReleaseIrq  => s_clearDipSwitchReleasedIrqMask,
                  pressIrq         => s_dipswitchPressedIrqs(n),
-                 releaseIrq       => s_dipSwitchReleasedIrqs(n),
+                 releasIrq        => s_dipSwitchReleasedIrqs(n),
                  currentState     => s_dipswitchState(n));
 
   end generate genDips;
 
-  genSwitches : for n in 5 downto 0 generate
+  genSwitches : for n in 4 downto 0 generate
     joystick : entity work.debouncerWithIrq(behave)
       port map ( clock            => CLK_I,
                  reset            => RST_I,
@@ -196,7 +199,7 @@ begin
                  resetPressIrq    => s_clearJoystickPressedIrqs,
                  resetReleaseIrq  => s_clearJoystickReleasedIrqMask,
                  pressIrq         => s_joystickPressedIrqs(n),
-                 releaseIrq       => s_joystickReleasedIrqs(n),
+                 releasIrq        => s_joystickReleasedIrqs(n),
                  currentState     => s_joystickState(n));
     buttons : entity work.debouncerWithIrq(behave)
       port map ( clock            => CLK_I,
@@ -208,7 +211,7 @@ begin
                  resetPressIrq    => s_clearJoystickPressedIrqs,
                  resetReleaseIrq  => s_clearJoystickReleasedIrqMask,
                  pressIrq         => s_joystickPressedIrqs(n+5),
-                 releaseIrq       => s_joystickReleasedIrqs(n+5),
+                 releasIrq        => s_joystickReleasedIrqs(n+5),
                  currentState     => s_joystickState(n+5));
   end generate genSwitches;
 
