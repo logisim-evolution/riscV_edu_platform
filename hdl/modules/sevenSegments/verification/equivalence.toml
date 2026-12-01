@@ -12,18 +12,21 @@ vhdl    = ["sevenSegments.vhdl"]
 verilog = ["sevenSegments.v"]
 
 
-# Combinational; segmentId has no default on either side. sevenSegments uses ids 0 to 3.
+# Combinational; segmentId has no default on either side (verilog_defaults gives the Verilog one,
+# which only SystemVerilog may omit). sevenSegments uses ids 0 to 3.
 [[test]]
 name  = "sevenSegmentUpdate"
 use   = ["sevenSegmentUpdate"]
 sat_cycles = 1
 reset = {}
+verilog_defaults = { segmentId = 0 }
 [test.basic]
 segmentId = 0
 [test.extensive.matrix]
 segmentId = [0, 1, 2, 3]
 
-# BaseAddress has no default in Verilog, so the basic level sets it.
+# The Verilog declares BaseAddress (and sevenSegmentUpdate segmentId) without a default (SystemVerilog only); verilog_defaults gives
+# it one in a copy of the file. The basic level sets it explicitly as well.
 # No blackbox variant: GHDL's netlist has the port names of instances in lower case, so mixed-case
 # ports (currentValue, dataIn, ...) cannot be paired between gold and gate
 # (see "Blackboxed instances" in verification/README.md).
@@ -32,6 +35,7 @@ name  = "sevenSegments"
 use   = ["sevenSegments"]
 sat_cycles = 12
 reset = { RST_I = [1, 0] }
+verilog_defaults = { BaseAddress = "32'h50000000", segmentId = 0 }
 [test.basic]
 DataBits    = 32
 AddrBits    = 32
