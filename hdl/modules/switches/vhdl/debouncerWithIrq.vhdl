@@ -11,7 +11,7 @@ entity debouncerWithIrq is
          resetPressIrq    : in  std_logic;
          resetReleaseIrq  : in  std_logic;
          pressIrq         : out std_logic;
-         releaseIrq       : out std_logic;
+         releasIrq        : out std_logic;
          currentState     : out std_logic);
 end debouncerWithIrq;
 
@@ -39,6 +39,8 @@ begin
   -- here we do the irq handling
   s_releaseDetected <= s_shiftRegisterReg(3) and not(s_shiftRegisterReg(2));
   s_pressDetected   <= s_shiftRegisterReg(2) and not(s_shiftRegisterReg(3));
+  pressIrq          <= s_pressIrqReg;
+  releasIrq         <= s_releaseIrqReg;
   
   makeIrqReg : process ( clock ) is
   begin

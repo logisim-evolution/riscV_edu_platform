@@ -1,0 +1,22 @@
+# Equivalence checks of the swapbyteIse module: the VHDL (vhdl/) against the verilog reference (verilog/).
+# Run with ./run.py, see verification/README.md in the repository root for the format.
+
+
+[filesets.swapByte]
+vhdl    = ["swapByteIse.vhdl"]
+verilog = ["swapByteIse.v"]
+
+
+# Combinational. W_DATA must be 32 for this custom instruction.
+[[test]]
+name  = "swapByte"
+use   = ["swapByte"]
+sat_cycles = 1
+reset = {}
+[test.basic]
+customId = { vhdl = "0000000", verilog = "7'd0" }
+W_DATA   = 32
+# A non-zero custom instruction id
+[[test.extensive.configs]]
+customId = { vhdl = "0101011", verilog = "7'h2B" }
+W_DATA   = 32

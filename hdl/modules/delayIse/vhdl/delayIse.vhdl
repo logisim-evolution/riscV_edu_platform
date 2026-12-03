@@ -5,11 +5,11 @@ use ieee.math_real.log2;
 use ieee.math_real.ceil;
 
 entity delayIse is
-  generic ( refferenceClockFrequencyInHz : integer := 12000000;
-            customInstructionId          : std_logic_vector( 6 downto 0 );
+  generic ( referenceClockFrequencyInHz : integer := 12000000;
+            customInstructionId          : std_logic_vector( 6 downto 0 ) := "0000000";
             W_DATA                       : integer := 64  );
   port ( clock           : in  std_logic;
-         refferenceClock : in  std_logic;
+         referenceClock : in  std_logic;
          reset           : in  std_logic; -- active high
          ci_id           : in  std_logic_vector(6 downto 0);
          ci_start        : in  std_logic;
@@ -25,7 +25,7 @@ architecture plaformIndependant of delayIse is
   -- presents the nr. of micro-seconds to wait. In case ci_dataa == 0
   -- no delay is done.
 
-  constant tickReloadValue : integer := refferenceClockFrequencyInHz / 1000000;
+  constant tickReloadValue : integer := referenceClockFrequencyInHz / 1000000;
   constant nrOfBits : integer := integer(ceil(log2(real(tickReloadValue))));
   constant zeroVector : std_logic_vector( W_DATA-1 downto 0 ) := (others => '0');
 
@@ -66,22 +66,22 @@ begin
                        s_tickCounterReg - to_unsigned(1 , nrOfBits);
   s_resetUSync      <= reset or s_isMyCi;
   
-  makeTickCounterReg : process ( refferenceClock ) is
+  makeTickCounterReg : process ( referenceClock ) is
   begin
-    if (rising_edge( refferenceClock )) then
+    if (rising_edge( referenceClock )) then
       s_tickCounterReg <= s_tickCounterNext;
     end if;
   end process makeTickCounterReg;
   
   rsync : synchroFlop
     port map ( clockIn  => clock,
-               clockOut => refferenceClock,
+               clockOut => referenceClock,
                reset    => reset,
                D        => s_isMyCi,
                Q        => s_resetTickCounter );
  
   usync : synchroFlop
-    port map ( clockIn  => refferenceClock,
+    port map ( clockIn  => referenceClock,
                clockOut => clock,
                reset    => s_resetUSync,
                D        => s_tickCounterZero,

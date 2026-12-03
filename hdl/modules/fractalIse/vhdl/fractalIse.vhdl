@@ -2,9 +2,9 @@ LIBRARY ieee;
 USE ieee.std_logic_1164.all;
 USE ieee.numeric_std.all;
 
-ENTITY fractal IS
-   GENERIC( FRACTAL_CI : std_logic_vector( 6 DOWNTO 0 ) := "0000000";
-            NMAX_CI    : std_logic_vector( 6 DOWNTO 0 ) := "0000001";
+ENTITY fractalIse IS
+   GENERIC( FRACTAL_CI : std_logic_vector( 6 DOWNTO 0 ) := "0100000";
+            NMAX_CI    : std_logic_vector( 6 DOWNTO 0 ) := "0100001";
             W_DATA     : integer := 32); -- Important: W_DATA must be bigger or equal to 32!
    PORT ( clock       : IN  std_logic;
           reset       : IN  std_logic;
@@ -14,9 +14,9 @@ ENTITY fractal IS
           ci_datab  : in  std_logic_vector(W_DATA-1 downto 0);
           ci_done   : out std_logic;
           ci_result : out std_logic_vector(W_DATA-1 downto 0));
-END fractal;
+END fractalIse;
 
-ARCHITECTURE platformindependent OF fractal IS
+ARCHITECTURE platformindependent OF fractalIse IS
 
    TYPE STATETYPE IS (IDLE,CALCMULT,DOADD,DONE);
    -- ColorModel = 0 => Black and white
@@ -46,7 +46,9 @@ ARCHITECTURE platformindependent OF fractal IS
    SIGNAL s_2xyNext       : signed(31 DOWNTO 0);
    SIGNAL s_newX          : signed(31 DOWNTO 0);
    SIGNAL s_newY          : signed(31 DOWNTO 0);
-   SIGNAL s_xxPlusyy      : signed(31 DOWNTO 0);
+   SIGNAL s_xxhReg        : signed(31 DOWNTO 0);
+   SIGNAL s_yyhReg        : signed(31 DOWNTO 0);
+   SIGNAL s_xxPlusyy      : unsigned(31 DOWNTO 0);
    SIGNAL s_abort1        : std_logic;
    SIGNAL s_abort2        : std_logic;
    SIGNAL s_nReg          : unsigned( 15 DOWNTO 0 );
@@ -83,7 +85,9 @@ ARCHITECTURE platformindependent OF fractal IS
    SIGNAL s_2xyNext1      : signed(31 DOWNTO 0);
    SIGNAL s_newX1         : signed(31 DOWNTO 0);
    SIGNAL s_newY1         : signed(31 DOWNTO 0);
-   SIGNAL s_xxPlusyy1     : signed(31 DOWNTO 0);
+   SIGNAL s_xxh1Reg       : signed(31 DOWNTO 0);
+   SIGNAL s_yyh1Reg       : signed(31 DOWNTO 0);
+   SIGNAL s_xxPlusyy1     : unsigned(31 DOWNTO 0);
    SIGNAL s_n1Reg         : unsigned( 15 DOWNTO 0 );
    SIGNAL s_n1Next        : unsigned( 15 DOWNTO 0 );
    SIGNAL s_state1Reg     : STATETYPE;
@@ -106,7 +110,8 @@ ARCHITECTURE platformindependent OF fractal IS
 BEGIN
    ci_done   <= s_isMyNmax OR s_fractDone;
    -- Account for big-endian
-   ci_result <= s_Selected(15 downto 0)&s_Selected4(15 downto 0) WHEN s_fractDone = '1' ELSE (OTHERS => '0');
+   ci_result <= std_logic_vector(resize(unsigned(s_Selected(15 downto 0)&s_Selected4(15 downto 0)), W_DATA))
+                   WHEN s_fractDone = '1' ELSE (OTHERS => '0');
    WITH (colorModel) SELECT s_Selected <=
       s_BlackAndWhite WHEN "00",
       s_GrayScale     WHEN "01",
@@ -148,8 +153,8 @@ BEGIN
    s_multXY    <= s_xReg * s_yReg;
    s_newX      <= s_xxReg - s_yyReg + s_cxReg;
    s_newY      <= s_2xyReg + s_cyReg;
-   s_xxPlusyy  <= s_xxReg+s_yyReg;
-   s_abort1    <= '1' WHEN s_xxPlusyy(31) = '0' AND s_xxPlusyy(30) = '1' ELSE '0';
+   s_xxPlusyy  <= unsigned(s_xxhReg + s_yyhReg);
+   s_abort1    <= '1' WHEN s_xxPlusyy(31 DOWNTO 24) > 4 ELSE '0';
    s_abort2    <= '1' WHEN nmax = s_nReg ELSE '0';
    s_x1Next    <= signed(ci_dataa(31 downto 0))+s_Delta WHEN s_startFract = '1' ELSE 
                   s_newX1      WHEN s_state1Reg = DOADD ELSE s_x1Reg;
@@ -166,8 +171,8 @@ BEGIN
    s_multXY1   <= s_x1Reg * s_y1Reg;
    s_newX1     <= s_xx1Reg - s_yy1Reg + s_cx1Reg;
    s_newY1     <= s_2xyReg1 + s_cy1Reg;
-   s_xxPlusyy1 <= s_xx1Reg+s_yy1Reg;
-   s_abort3    <= '1' WHEN s_xxPlusyy1(31) = '0' AND s_xxPlusyy1(30) = '1' ELSE '0';
+   s_xxPlusyy1 <= unsigned(s_xxh1Reg + s_yyh1Reg);
+   s_abort3    <= '1' WHEN s_xxPlusyy1(31 DOWNTO 24) > 4 ELSE '0';
    s_abort4    <= '1' WHEN nmax = s_n1Reg ELSE '0';
 
    makeRegs : PROCESS( clock ) IS
@@ -178,12 +183,18 @@ BEGIN
          s_xxReg   <= s_xxNext;
          s_yyReg   <= s_yyNext;
          s_2xyReg  <= s_2xyNext;
+         IF (s_stateReg = CALCMULT) THEN s_xxhReg <= s_multXX(63 DOWNTO 32);
+                                         s_yyhReg <= s_multYY(63 DOWNTO 32);
+         END IF;
          s_nReg    <= s_nNext;
          s_x1Reg   <= s_x1Next;
          s_y1Reg   <= s_y1Next;
          s_xx1Reg  <= s_xx1Next;
          s_yy1Reg  <= s_yy1Next;
          s_2xyReg1 <= s_2xyNext1;
+         IF (s_state1Reg = CALCMULT) THEN s_xxh1Reg <= s_multXX1(63 DOWNTO 32);
+                                          s_yyh1Reg <= s_multYY1(63 DOWNTO 32);
+         END IF;
          s_n1Reg   <= s_n1Next;
          IF (s_startFract = '1') THEN s_cxReg  <= signed(ci_dataa(31 downto 0));
                                       s_cyReg  <= signed(ci_datab(31 downto 0));
@@ -267,7 +278,7 @@ BEGIN
    s_Red3          <= s_selected3 WHEN s_n1Reg(3) = '1' ELSE (OTHERS => '0');
    s_Green3        <= s_selected3&"0" WHEN s_n1Reg(2) = '1' ELSE (OTHERS => '0');
    s_Blue3         <= s_selected3 WHEN s_n1Reg(1) = '1' ELSE (OTHERS => '0');
-   s_Red4          <= std_logic_vector(NOT(s_n1Reg(6 DOWNTO 3)))&"0" WHEN s_n1Reg(2) = '1' ELSE (OTHERS => '0');
+   s_Red4          <= s_selected3 WHEN s_n1Reg(2) = '1' ELSE (OTHERS => '0'); -- as in the verilog reference
    s_Green4        <= std_logic_vector(NOT(s_n1Reg(6 DOWNTO 3)))&"00" WHEN s_n1Reg(1) = '1' ELSE (OTHERS => '0');
    s_Blue4         <= std_logic_vector(NOT(s_n1Reg(6 DOWNTO 3)))&"0" WHEN s_n1Reg(0) = '1' ELSE (OTHERS => '0');
 END platformindependent;

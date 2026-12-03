@@ -61,20 +61,21 @@ begin
   busRegs : process ( CLK_I ) is
   begin
     if (rising_edge( CLK_I)) then
+      -- weReg and dataInReg are not reset (as in the verilog reference)
+      weReg <= not( ackReg ) and isCorrectTransaction and WE_I;
+      if (ackReg = '0' and isCorrectTransaction = '1') then
+        dataInReg <= DAT_I;
+      end if;
       if (RST_I = '1') then
         baseAddressReg <= BaseAddress;
         ackReg         <= '0';
         errorReg       <= '0';
-        weReg          <= '0';
         indexReg       <= (others => '0');
-        dataInReg      <= (others => '0');
       else
         ackReg   <= not( ackReg ) and isCorrectTransaction;
         errorReg <= not( errorReg ) and isMyTransaction and not( isCorrectTransaction );
-        weReg    <= not( ackReg ) and isCorrectTransaction and WE_I;
         if (ackReg = '0' and isCorrectTransaction = '1') then
           indexReg  <= ADDR_I( 4 downto 2 );
-          dataInReg <= DAT_I;
         end if;
         if (weReg = '1' and indexReg = "111") then
           baseAddressReg <= dataInReg;

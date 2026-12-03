@@ -59,18 +59,20 @@ begin
   -- to not influence the tapped wires, we first latch them
   makeSamples : process ( CLK_I ) is
   begin
-    if (RST_I = '1' or resetCore = '1') then
-      tappedWiresReg        <= (others => '0');
-      tappedWiresDelayedReg <= (others => '0');
-      validSampleReg        <= (others => '0');
-    elsif (currentState = ACTIVE or currentState = FINISH) then
-      tappedWiresReg        <= tappedWires;
-      tappedWiresDelayedReg <= tappedWiresReg;
-      validSampleReg        <= validSampleReg(0)&'1';
-    else
-      tappedWiresReg        <= (others => '0');
-      tappedWiresDelayedReg <= tappedWiresReg;
-      validSampleReg        <= validSampleReg(0)&'0';
+    if (rising_edge( CLK_I )) then
+      if (RST_I = '1' or resetCore = '1') then
+        tappedWiresReg        <= (others => '0');
+        tappedWiresDelayedReg <= (others => '0');
+        validSampleReg        <= (others => '0');
+      elsif (currentState = ACTIVE or currentState = FINISH) then
+        tappedWiresReg        <= tappedWires;
+        tappedWiresDelayedReg <= tappedWiresReg;
+        validSampleReg        <= validSampleReg(0)&'1';
+      else
+        tappedWiresReg        <= (others => '0');
+        tappedWiresDelayedReg <= tappedWiresReg;
+        validSampleReg        <= validSampleReg(0)&'0';
+      end if;
     end if;
   end process makeSamples;
 
@@ -99,10 +101,10 @@ begin
           when LESS    => if ( unsigned(tappedWiresReg and mask0) < unsigned(reference0)) then trigShift(0) <= '1';
                                                                                           else trigShift(0) <= '0';
                           end if;
-          when GREATER => if ( unsigned(tappedWiresReg and mask0) > unsigned(reference0)) then trigShift(0) <= '1';
+          when ANY     => trigShift(0) <= '1';
+          when others  => if ( unsigned(tappedWiresReg and mask0) > unsigned(reference0)) then trigShift(0) <= '1';
                                                                                           else trigShift(0) <= '0';
                           end if;
-          when others  => trigShift(0) <= '1';
         end case;
         case (comparator1) is
           when EQ      => if ( (tappedWiresReg and mask1) = reference1) then trigShift(2) <= '1';
@@ -111,10 +113,10 @@ begin
           when LESS    => if ( unsigned(tappedWiresReg and mask1) < unsigned(reference1)) then trigShift(2) <= '1';
                                                                                           else trigShift(2) <= '0';
                           end if;
-          when GREATER => if ( unsigned(tappedWiresReg and mask1) > unsigned(reference1)) then trigShift(2) <= '1';
+          when ANY     => trigShift(2) <= '1';
+          when others  => if ( unsigned(tappedWiresReg and mask1) > unsigned(reference1)) then trigShift(2) <= '1';
                                                                                           else trigShift(2) <= '0';
                           end if;
-          when others  => trigShift(2) <= '1';
         end case;
         case (comparator2) is
           when EQ      => if ( (tappedWiresReg and mask2) = reference2) then trigShift(5) <= '1';
@@ -123,10 +125,10 @@ begin
           when LESS    => if ( unsigned(tappedWiresReg and mask2) < unsigned(reference2)) then trigShift(5) <= '1';
                                                                                           else trigShift(5) <= '0';
                           end if;
-          when GREATER => if ( unsigned(tappedWiresReg and mask2) > unsigned(reference2)) then trigShift(5) <= '1';
+          when ANY     => trigShift(5) <= '1';
+          when others  => if ( unsigned(tappedWiresReg and mask2) > unsigned(reference2)) then trigShift(5) <= '1';
                                                                                           else trigShift(5) <= '0';
                           end if;
-          when others  => trigShift(5) <= '1';
         end case;
         case (comparator3) is
           when EQ      => if ( (tappedWiresReg and mask3) = reference3) then trigShift(9) <= '1';
@@ -135,10 +137,10 @@ begin
           when LESS    => if ( unsigned(tappedWiresReg and mask3) < unsigned(reference3)) then trigShift(9) <= '1';
                                                                                           else trigShift(9) <= '0';
                           end if;
-          when GREATER => if ( unsigned(tappedWiresReg and mask3) > unsigned(reference3)) then trigShift(9) <= '1';
+          when ANY     => trigShift(9) <= '1';
+          when others  => if ( unsigned(tappedWiresReg and mask3) > unsigned(reference3)) then trigShift(9) <= '1';
                                                                                           else trigShift(9) <= '0';
                           end if;
-          when others  => trigShift(9) <= '1';
         end case;
         trigShift(1) <= trigShift(0);
         trigShift(3) <= trigShift(1);
@@ -154,7 +156,7 @@ begin
   makeResetCounter : process ( CLK_I ) is
   begin
     if (rising_edge(CLK_I)) then
-      if (RST_I = '1' or resetCore = '1') then resetCounter <= (others => '0');
+      if (RST_I = '1' or resetCore = '1') then resetCounter <= (others => '1');
       elsif (resetCounter /= to_unsigned(0, 9)) then resetCounter <= resetCounter - to_unsigned(1, 9);
       end if;
     end if;

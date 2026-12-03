@@ -1,0 +1,45 @@
+# Equivalence checks of the delayIse module: the VHDL (vhdl/) against the verilog reference (verilog/).
+# Run with ./run.py, see verification/README.md in the repository root for the format.
+#
+# The design has two clocks (clock and the reference clock). The SAT proof steps all flip-flops
+# together, so both clock domains advance once per step.
+
+
+[filesets.synchroFlop]
+vhdl    = ["../../support/vhdl/synchroFlop.vhdl"]
+verilog = ["../../support/verilog/synchroFlop.v"]
+
+[filesets.delayIse]
+use     = ["synchroFlop"]
+vhdl    = ["delayIse.vhdl"]
+verilog = ["delayIse.v"]
+
+
+[defaults]
+reset = { reset = [1, 0] }
+
+
+# The basic level sets all generics explicitly, so a drift of the defaults does not go unnoticed.
+# 12 MHz gives a micro-second tick every 12 reference clock cycles; 30 cycles cover a few ticks.
+# No blackbox variant: GHDL's netlist has the port names of instances in lower case, so mixed-case
+# ports (clockIn, clockOut) cannot be paired between gold and gate
+# (see "Blackboxed instances" in verification/README.md).
+[[test]]
+name  = "delayIse"
+use   = ["delayIse"]
+sat_cycles = 30
+[test.basic]
+referenceClockFrequencyInHz = 12000000
+W_DATA                      = 64
+customInstructionId         = { vhdl = "0000000", verilog = "7'd0" }
+# Tick counter widths: 2 MHz and 4 MHz are powers of two (the VHDL ceil(log2()) and the Verilog
+# clog2 function give different counter widths there), 12 MHz is the board clock.
+[test.extensive.matrix]
+referenceClockFrequencyInHz = [2000000, 4000000, 12000000]
+W_DATA                      = [32, 64]
+customInstructionId         = [{ vhdl = "0000000", verilog = "7'd0" }]
+# A non-zero custom instruction id
+[[test.extensive.configs]]
+referenceClockFrequencyInHz = 12000000
+W_DATA                      = 32
+customInstructionId         = { vhdl = "0101011", verilog = "7'h2B" }

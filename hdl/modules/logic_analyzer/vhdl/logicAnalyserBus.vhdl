@@ -62,6 +62,9 @@ architecture platformIndependent of logicAnalyserBus is
   constant SEQ_LEN           : std_logic_vector( 4 downto 0 ) := "00100";
   constant POST_TRIG_SAMPLES : std_logic_vector( 4 downto 0 ) := "00101";
 
+  -- A string literal for BaseAddress has an ascending range (0 to 31), so normalise it to 'downto'
+  constant c_baseAddress : std_logic_vector( AddrBits-1 downto 0 ) := BaseAddress;
+
   signal isMyTransaction      : std_logic;
   signal lacReadAddress       : std_logic_vector( 8 downto 0 );
   signal addrReg              : std_logic_vector(10 downto 0 );
@@ -92,7 +95,7 @@ architecture platformIndependent of logicAnalyserBus is
 
 begin
   -- here we define some control signal
-  isMyTransaction      <= CYC_I and STB_I when (ADDR_I(AddrBits-1 downto 13) = BaseAddress(AddrBits-1 downto 13)) else '0';
+  isMyTransaction      <= CYC_I and STB_I when (ADDR_I(AddrBits-1 downto 13) = c_baseAddress(AddrBits-1 downto 13)) else '0';
   lacReadAddress       <= ADDR_I( 10 downto 2 );
   isCorrectTransaction <= isMyTransaction when (CTI_I = "000" and SEL_I = "1111") else '0';
   ERR_O                <= isError;
